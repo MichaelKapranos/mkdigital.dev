@@ -6,7 +6,7 @@ const Sidebar = () => {
       <div className="header-inner">
         <Link to="/" className="brand" aria-label="Michael Kapranos, home">
           <span className="brand-mark">mk<span>.</span></span>
-          <span className="brand-name">MICHAEL KAPRANOS<br /><small>SOFTWARE & CLOUD</small></span>
+          <span className="brand-name">MICHAEL KAPRANOS<br /><small>DEVOPS & CLOUD</small></span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
           <NavLink to="/" end>About</NavLink>
