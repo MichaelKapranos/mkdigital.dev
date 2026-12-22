@@ -1,5 +1,10 @@
 import React from 'react';
 import '../css/projects.css'; 
+import magicmirror from '../assets/magicmirror.jpg';
+import PiHole from '../assets/PiHole.png';
+import ServerBox from '../assets/ServerBox.jpg';
+import walkingtable from '../assets/walkingtable.jpg';
+import websiteimage from '../assets/WebsiteImage.png';
 import { Link } from 'react-router-dom'; 
 import magicMirrorImage from '../assets/magicmirror.jpg';
 import gameServerImage from '../assets/ServerBox.jpg';
