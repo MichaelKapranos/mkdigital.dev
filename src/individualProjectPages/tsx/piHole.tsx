@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import '../css/piHole.css';
+import piHoleImage from '../../assets/PiHole.png';
 
 const PiHole: React.FC = () => {
 
@@ -48,7 +49,7 @@ useEffect(() => {
             <p>
             Pi-hole includes a web-based dashboard that provides real-time statistics on DNS queries, blocked domains, and client activity. This gives full visibility into network usage and ad-blocking performance.
             </p>
-            <img src="/images/pihole-dashboard.jpg" alt="Pi-hole dashboard display" className="project-image" />
+            <img src={piHoleImage} alt="Pi-hole dashboard with network statistics" className="project-image" loading="lazy" />
 
             <div className="stats-container">
             <div className="stat-box">

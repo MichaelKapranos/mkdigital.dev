@@ -1,4 +1,5 @@
 import '../css/magicMirror.css';
+import magicMirrorImage from '../../assets/magicmirror.jpg';
 
 const MagicMirror: React.FC = () => {
   return (
@@ -9,7 +10,7 @@ const MagicMirror: React.FC = () => {
         <p>
           This Magic Mirror was a collaborative project between myself and a designer (DT). The goal was to create a sleek, interactive smart mirror that combines aesthetics with functionality. I handled all software and Raspberry Pi integration, while DT focused on the physical build and design.
         </p>
-        <img src="/images/mirror-final.jpg" alt="Finished Magic Mirror" className="project-image" />
+        <img src={magicMirrorImage} alt="Finished Magic Mirror" className="project-image" loading="lazy" />
 
         <h2>Hardware & Build</h2>
         <p>
