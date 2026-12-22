@@ -1,5 +1,4 @@
 import { useEffect } from 'react';
-import '../css/piHole.css';
 import piHoleImage from '../../assets/PiHole.png';
 
 const PiHole: React.FC = () => {

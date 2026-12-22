@@ -1,45 +1,28 @@
 
-import React, { useRef, useEffect } from 'react';
-import '../css/aboutMe.css';
+import React from 'react';
 import { Link } from 'react-router-dom';
+import Certifications from '../global/tsx/certifications';
 
 const AboutMe: React.FC = () => {
-
-    const scrollRef = useRef<HTMLDivElement>(null);
-  
-    const scrollLeft = () => {
-      if (scrollRef.current) {
-        scrollRef.current.scrollBy({ left: -210, behavior: 'smooth' });
-      }
-    };
-  
-    const scrollRight = () => {
-      if (scrollRef.current) {
-        scrollRef.current.scrollBy({ left: 210, behavior: 'smooth' });
-      }
-    };
-  
-    useEffect(() => {
-      const interval = setInterval(() => {
-        if (scrollRef.current) {
-          if (scrollRef.current.scrollLeft + scrollRef.current.clientWidth >= scrollRef.current.scrollWidth) {
-            scrollRef.current.scrollLeft = 0;
-          } else {
-            scrollRef.current.scrollBy({ left: 210, behavior: 'smooth' });
-          }
-        }
-      }, 3000); // Adjust the interval as needed
-  
-      return () => clearInterval(interval);
-    }, []);
-
   return (
     <div className="aboutMe-container">
-      <h1 className="aboutMe-title">About Me</h1>
+      <section className="hero">
+        <p className="eyebrow"><span></span> PERSONAL PORTFOLIO</p>
+        <h1 className="aboutMe-title">Michael <em>Kapranos.</em></h1>
+        <p className="hero-role">Software Developer & Cloud Engineer</p>
+        <p className="hero-intro">I build scalable software and cloud solutions, combining hands-on development with a curiosity for solving complex problems.</p>
+        <div className="expertise">
+          <span className="expertise-label">CORE TECHNOLOGIES</span>
+          <ul aria-label="Core technologies">
+            <li>C# & .NET</li>
+            <li>AWS</li>
+            <li>GCP</li>
+            <li>PL/SQL & SQL Server</li>
+          </ul>
+        </div>
+      </section>
+      <div className="section-heading"><h2>About me<span>.</span></h2></div>
       <div className="aboutMe-content">
-        <p>
-          Hi, I'm Michael Kapranos — a software developer and cloud engineer with a passion for building scalable systems and exploring the ever-evolving world of cloud technologies.
-        </p>
         <p>
           My core expertise lies in <strong>C# and .NET</strong>, complemented by extensive experience in <strong>PL/SQL</strong> and <strong>SQL Server</strong>. Over the past few years, I’ve expanded into <strong>AWS</strong> and <strong>GCP</strong>, working with services like EC2, Lambda, CloudFormation, CloudWatch, X-Ray, Aurora, Redshift, Amplify, Route 53, and more.
         </p>
@@ -58,70 +41,32 @@ const AboutMe: React.FC = () => {
         <h2>Personal Projects</h2>
 
         <ul className="project-list">
-          <Link to="/projects/magic-mirror">
-          <li className="project-link">
+          <li className="project-link"><Link to="/projects/magic-mirror">
             <strong>Magic Mirror</strong>: Built from scratch and powered by a Raspberry Pi.
-          </li>
-          </Link>
-          <Link to="/projects/game-server">
-          <li className="project-link">
+          </Link></li>
+          <li className="project-link"><Link to="/projects/game-server">
             <strong>Game Server Box</strong>: Converted a mini Windows PC into a Linux-based, headless game server using Docker.
-          </li>
-          </Link>
-          <Link to="/projects/pi-hole">
-          <li className="project-link">
+          </Link></li>
+          <li className="project-link"><Link to="/projects/pi-hole">
             <strong>Pi-hole Setup</strong>: Configured a Raspberry Pi to manage network traffic and block unwanted content.
-          </li>
-          </Link>
-          <Link to="/projects/personalWebsite">
-          <li className="project-link">
+          </Link></li>
+          <li className="project-link"><Link to="/projects/personalWebsite">
             <strong>Personal Portfolio Website</strong>: Created and developed in the cloud with the use of Amplify and GIT. All infrastructure/routing created manually.
-          </li>
-          </Link>
-          <Link to="/projects/personalWebsite">
-          <li className="project-link">
+          </Link></li>
+          <li className="project-link"><Link to="/projects/walking-table">
             <strong>Walking Table (In Progress)</strong>: A robotics project inspired by the Strandbeest, using C# to control motorized legs with plans to integrate AI and computer vision.
-          </li>
-          </Link>
+          </Link></li>
         </ul>
 
         <h2>Certifications</h2>
         <div className="certifications">
-          <div className="certifications-wrapper">
-            <button className="scroll-btn left" onClick={scrollLeft}>&lt;</button>
-            <div className="certifications-scroll" ref={scrollRef}>
-              <div className="credly-badge">
-                <a href="https://www.credly.com/badges/36c93887-ab85-4615-bc35-bea4f7181064" target="_blank" rel="noopener noreferrer">
-                  <img src="https://images.credly.com/images/00634f82-b07f-4bbd-a6bb-53de397fc3a6/image.png" alt="Credly Badge 1" />
-                </a>
-              </div>
-              <div className="credly-badge">
-                <a href="https://www.credly.com/badges/436fccd1-d732-49ed-97fe-574bdadb35b3" target="_blank" rel="noopener noreferrer">
-                  <img src="https://images.credly.com/size/340x340/images/0e284c3f-5164-4b21-8660-0d84737941bc/image.png" alt="Credly Badge 2" />
-                </a>
-              </div>
-              <div className="credly-badge">
-                <a href="https://www.credly.com/badges/a81169e4-13ce-49ae-a7a4-07ad68bce4d9/public_url" target="_blank" rel="noopener noreferrer">
-                  <img src="https://images.credly.com/size/340x340/images/08096465-cbfc-4c3e-93e5-93c5aa61f23e/image.png" alt="Credly Badge 3" />
-                </a>
-              </div>
-            </div>
-            <button className="scroll-btn right" onClick={scrollRight}>&gt;</button>
-          </div>
+          <Certifications />
         </div>
         <h2>Philosophy</h2>
         <p>
           I thrive on solving complex problems and learning new technologies. Whether it's diving into a new cloud service or building something from scratch, I’m always looking for the next challenge that pushes me to grow. My self-motivation and adaptability have helped me succeed in both professional and personal development projects.
         </p>
       </div>
-
-
-      <footer className="aboutMe-footer">
-        <p>Connect with me:</p>
-        
-        <a href="https://www.linkedin.com/in/michael-kapranos-275a79214" target="_blank">LinkedIn</a>
-
-      </footer>
     </div>
   );
 };

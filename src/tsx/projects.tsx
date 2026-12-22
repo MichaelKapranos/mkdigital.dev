@@ -1,5 +1,4 @@
 import React from 'react';
-import '../css/projects.css'; 
 import { Link } from 'react-router-dom'; 
 import magicMirrorImage from '../assets/magicmirror.jpg';
 import gameServerImage from '../assets/ServerBox.jpg';
@@ -36,7 +35,7 @@ const projects = [
     id: 'walking-table',
     image: walkingTableImage,
     title: 'Walking Table (In Progress)',
-    summary: 'temp.' // Placeholder as requested
+    summary: 'A Strandbeest-inspired robotics project using C# to control motorized legs, with plans for AI and computer vision.'
   },
 ];
 
@@ -44,20 +43,29 @@ const projects = [
 const Projects: React.FC = () => {
   return (
     <div className="projects-container">
-      <h1 className="projects-title">Projects</h1>
+      <div className="page-intro">
+        <p className="eyebrow"><span></span> THE THINGS I MAKE</p>
+        <h1 className="projects-title">Ideas into <em>action.</em></h1>
+        <p>A collection of projects, experiments, and lessons learned along the way.</p>
+      </div>
+      <div className="collection-heading"><span>SELECTED PROJECTS</span><span>01 — 05</span></div>
+      <div className="project-grid">
       {projects.map((project, index) => (
-        <div key={project.id} className={`project ${index % 2 === 0 ? 'left' : 'right'}`}>
+        <article key={project.id} className="project">
           <Link to={`/projects/${project.id}`}>
             <img src={project.image} alt={project.title} loading="lazy" />
           </Link>
           <div className="project-text">
+          <span className="project-number">PROJECT / 0{index + 1}</span>
           <Link to={`/projects/${project.id}`} className="project-title-link">
-            <h5 className="project-title">{project.title || `Project ${project.id}`}</h5>
+            <h2 className="project-title">{project.title}</h2>
           </Link>
             <p>{project.summary}</p>
+            <Link className="text-link" to={`/projects/${project.id}`}>Explore project <span aria-hidden="true">↗</span></Link>
           </div>
-        </div>
+        </article>
       ))}
+      </div>
     </div>
   );
 };

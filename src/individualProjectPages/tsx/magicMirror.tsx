@@ -1,4 +1,3 @@
-import '../css/magicMirror.css';
 import magicMirrorImage from '../../assets/magicmirror.jpg';
 
 const MagicMirror: React.FC = () => {

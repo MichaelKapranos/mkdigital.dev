@@ -1,4 +1,3 @@
-import '../css/personalWebsite.css';
 
 const PersonalWebsite: React.FC = () => {
   return (

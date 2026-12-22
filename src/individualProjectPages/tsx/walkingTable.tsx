@@ -1,4 +1,3 @@
-import '../css/walkingTable.css'; 
 const walkingTable: React.FC = () => {
 
     return (

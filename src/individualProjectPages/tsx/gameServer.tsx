@@ -1,4 +1,3 @@
-import '../css/gameServer.css';
 import gameServerImage from '../../assets/ServerBox.jpg';
 
 const GameServer: React.FC = () => {
