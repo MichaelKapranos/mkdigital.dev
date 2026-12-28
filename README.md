@@ -31,6 +31,8 @@ npm run build
 
 CI does not deploy the site or gate Amplify's existing automatic builds. Environment-specific deployment and backend configuration will be handled separately.
 
+After checks pass on a push to `test`, CI also verifies AWS authentication without deploying. Configure the repository secret `AWS_TEST_ROLE_ARN` and variable `AWS_REGION`; the role must trust this repository's `test` branch through GitHub OIDC. This identity check does not run on pull requests or `main`.
+
 ## Security
 
 See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.

@@ -34,3 +34,33 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  test-aws-identity:
+    name: Verify test AWS identity
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    env:
+      AWS_TEST_ROLE_ARN: ${{ secrets.AWS_TEST_ROLE_ARN }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Check AWS configuration
+        run: |
+          if [ -z "$AWS_TEST_ROLE_ARN" ] || [ -z "$AWS_REGION" ]; then
+            echo "::error::Set the AWS_TEST_ROLE_ARN secret and AWS_REGION variable."
+            exit 1
+          fi
+
+      - name: Assume test AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_TEST_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Verify AWS identity
+        run: |
+          aws sts get-caller-identity --query Arn --output text > /dev/null
+          echo "Successfully authenticated to AWS."
