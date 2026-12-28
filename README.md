@@ -16,6 +16,21 @@ This template equips you with a foundational React application integrated with A
 
 For detailed instructions on deploying your application, refer to the [deployment section](https://docs.amplify.aws/react/start/quickstart/#deploy-a-fullstack-app-to-aws) of our documentation.
 
+## Continuous integration
+
+GitHub Actions runs dependency installation, lint, tests, and a production build on pushes to `test` and `main`, and on pull requests targeting `main`. Configure `Checks` as a required status check for `main` after the workflow has run.
+
+Use the Node.js version in `.nvmrc` locally and in Amplify. Run the same checks locally with:
+
+```sh
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
+CI does not deploy the site or gate Amplify's existing automatic builds. Environment-specific deployment and backend configuration will be handled separately.
+
 ## Security
 
 See [CONTRIBUTING](CONTRIBUTING.md#security-issue-notifications) for more information.
