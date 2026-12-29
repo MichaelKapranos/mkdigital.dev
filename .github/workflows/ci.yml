@@ -5,6 +5,7 @@ on:
     branches: [test, main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,3 +35,311 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  test-aws-identity:
+    name: Verify test AWS identity
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test'
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    env:
+      AWS_TEST_ROLE_ARN: ${{ secrets.AWS_TEST_ROLE_ARN }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - name: Check AWS configuration
+        run: |
+          if [ -z "$AWS_TEST_ROLE_ARN" ] || [ -z "$AWS_REGION" ]; then
+            echo "::error::Set the AWS_TEST_ROLE_ARN secret and AWS_REGION variable."
+            exit 1
+          fi
+
+      - name: Assume test AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_TEST_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Verify AWS identity
+        run: |
+          aws sts get-caller-identity --query Arn --output text > /dev/null
+          echo "Successfully authenticated to AWS."
+
+  deploy-test:
+    name: Deploy test artifact
+    if: github.event_name == 'push' && github.ref == 'refs/heads/test' && vars.ENABLE_TEST_ARTIFACT_DEPLOY == 'true'
+    needs: [checks, test-aws-identity]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: test-artifact-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_TEST_ROLE_ARN: ${{ secrets.AWS_TEST_ROLE_ARN }}
+      BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
+      HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
+      TEST_BACKEND_COMMIT: ${{ vars.TEST_BACKEND_COMMIT }}
+    steps:
+      - name: Check deployment configuration
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_TEST_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ] || [ -z "$TEST_BACKEND_COMMIT" ]; then
+            echo "::error::Configure the test role, AWS region, app IDs and TEST_BACKEND_COMMIT."
+            exit 1
+          fi
+          if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
+            echo "::error::The backend and manual hosting app IDs must be different."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the approved backend revision
+        run: node .github/scripts/check-backend.mjs "$TEST_BACKEND_COMMIT" "$GITHUB_SHA"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Assume test AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_TEST_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Check deployment targets
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/test | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The test branch has changed since this run started."
+            exit 1
+          fi
+          auto_build="$(aws amplify get-branch --app-id "$BACKEND_APP_ID" --branch-name test --query branch.enableAutoBuild --output text)"
+          if [ "$auto_build" != "False" ]; then
+            echo "::error::Disable auto-build on the existing test branch before enabling frontend deployments."
+            exit 1
+          fi
+          app="$(aws amplify get-app --app-id "$HOSTING_APP_ID" --output json)"
+          if ! jq -e '(.app.repository // "") == "" and .app.platform == "WEB" and (.app.defaultDomain | type == "string" and length > 0)' <<< "$app" > /dev/null; then
+            echo "::error::The test hosting target must be a manually deployed static Amplify app."
+            exit 1
+          fi
+          domain="$(jq -r '.app.defaultDomain' <<< "$app")"
+          echo "TEST_SITE_URL=https://test.$domain" >> "$GITHUB_ENV"
+
+      - name: Generate configuration from the deployed test backend
+        run: |
+          rm -f -- amplify_outputs.json
+          npx --no-install ampx generate outputs --branch test --app-id "$BACKEND_APP_ID"
+          test -s amplify_outputs.json
+          jq -e '(.data.url | type == "string" and length > 0) and (.data.api_key | type == "string" and length > 0) and (.auth.user_pool_id | type == "string" and length > 0)' amplify_outputs.json > /dev/null
+
+      - name: Test and build test frontend
+        run: |
+          npm test
+          npm run build
+          test -s dist/index.html
+          (cd dist && zip -qr "$RUNNER_TEMP/test-site.zip" .)
+          unzip -tq "$RUNNER_TEMP/test-site.zip"
+          sha256sum "$RUNNER_TEMP/test-site.zip"
+
+      - name: Save test artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/test-site.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Deploy the same artifact to test hosting
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/test | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The test branch changed before frontend deployment."
+            exit 1
+          fi
+          deployment="$(aws amplify create-deployment --app-id "$HOSTING_APP_ID" --branch-name test --output json)"
+          job_id="$(jq -er '.jobId | select(type == "string" and length > 0)' <<< "$deployment")"
+          upload_url="$(jq -er '.zipUploadUrl | select(type == "string" and length > 0)' <<< "$deployment")"
+          echo "::add-mask::$upload_url"
+          curl --fail --silent --show-error --upload-file "$RUNNER_TEMP/test-site.zip" "$upload_url"
+          aws amplify start-deployment --app-id "$HOSTING_APP_ID" --branch-name test --job-id "$job_id" > /dev/null
+          for attempt in $(seq 1 60); do
+            status="$(aws amplify get-job --app-id "$HOSTING_APP_ID" --branch-name test --job-id "$job_id" --query job.summary.status --output text)"
+            case "$status" in
+              SUCCEED) exit 0 ;;
+              FAILED|CANCELLED) echo "::error::Amplify deployment ended with status $status."; exit 1 ;;
+              CREATED|PENDING|PROVISIONING|RUNNING|CANCELLING) sleep 10 ;;
+              *) echo "::error::Unexpected Amplify deployment status: $status"; exit 1 ;;
+            esac
+          done
+          echo "::error::Timed out waiting for the Amplify deployment."
+          exit 1
+
+      - name: Check the deployed site and route rewrite
+        run: |
+          response="$(mktemp)"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$TEST_SITE_URL/" -o "$response" &&
+               cmp -s dist/index.html "$response" &&
+               curl --fail --silent --show-error "$TEST_SITE_URL/projects/pi-hole" -o "$response" &&
+               cmp -s dist/index.html "$response"; then
+              echo "Deployed index and project route match the built artifact."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The deployed site or project route did not match the built artifact."
+          exit 1
+
+  deploy-production:
+    name: Deploy production artifact
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_ARTIFACT_DEPLOY == 'true'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: production-artifact-deployment
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_PRODUCTION_ROLE_ARN: ${{ secrets.AWS_PRODUCTION_ROLE_ARN }}
+      BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
+      HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
+      PRODUCTION_BACKEND_COMMIT: ${{ vars.PRODUCTION_BACKEND_COMMIT }}
+    steps:
+      - name: Check deployment configuration
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_PRODUCTION_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ] || [ -z "$PRODUCTION_BACKEND_COMMIT" ]; then
+            echo "::error::Configure the production role, AWS region, app IDs and PRODUCTION_BACKEND_COMMIT."
+            exit 1
+          fi
+          if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
+            echo "::error::The backend and manual hosting app IDs must be different."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the approved backend revision
+        run: node .github/scripts/check-backend.mjs "$PRODUCTION_BACKEND_COMMIT" "$GITHUB_SHA"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Assume production AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_PRODUCTION_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Check deployment targets
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The main branch has changed since this run started."
+            exit 1
+          fi
+          auto_build="$(aws amplify get-branch --app-id "$BACKEND_APP_ID" --branch-name main --query branch.enableAutoBuild --output text)"
+          if [ "$auto_build" != "False" ]; then
+            echo "::error::Disable auto-build on the existing production branch before enabling frontend deployments."
+            exit 1
+          fi
+          app="$(aws amplify get-app --app-id "$HOSTING_APP_ID" --output json)"
+          if ! jq -e '(.app.repository // "") == "" and .app.platform == "WEB" and (.app.defaultDomain | type == "string" and length > 0)' <<< "$app" > /dev/null; then
+            echo "::error::The production hosting target must be a manually deployed static Amplify app."
+            exit 1
+          fi
+          domain="$(jq -r '.app.defaultDomain' <<< "$app")"
+          echo "PRODUCTION_SITE_URL=https://main.$domain" >> "$GITHUB_ENV"
+
+      - name: Generate configuration from the deployed production backend
+        run: |
+          rm -f -- amplify_outputs.json
+          npx --no-install ampx generate outputs --branch main --app-id "$BACKEND_APP_ID"
+          test -s amplify_outputs.json
+          jq -e '(.data.url | type == "string" and length > 0) and (.data.api_key | type == "string" and length > 0) and (.data.model_introspection.models.CurrentGoal | type == "object") and (.auth.user_pool_id | type == "string" and length > 0)' amplify_outputs.json > /dev/null
+
+      - name: Test and build production frontend
+        run: |
+          npm test
+          npm run build
+          test -s dist/index.html
+          (cd dist && zip -qr "$RUNNER_TEMP/production-site.zip" .)
+          unzip -tq "$RUNNER_TEMP/production-site.zip"
+          sha256sum "$RUNNER_TEMP/production-site.zip"
+
+      - name: Save production artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: production-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/production-site.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Deploy the same artifact to production hosting
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The main branch changed before frontend deployment."
+            exit 1
+          fi
+          deployment="$(aws amplify create-deployment --app-id "$HOSTING_APP_ID" --branch-name main --output json)"
+          job_id="$(jq -er '.jobId | select(type == "string" and length > 0)' <<< "$deployment")"
+          upload_url="$(jq -er '.zipUploadUrl | select(type == "string" and length > 0)' <<< "$deployment")"
+          echo "::add-mask::$upload_url"
+          curl --fail --silent --show-error --upload-file "$RUNNER_TEMP/production-site.zip" "$upload_url"
+          aws amplify start-deployment --app-id "$HOSTING_APP_ID" --branch-name main --job-id "$job_id" > /dev/null
+          for attempt in $(seq 1 60); do
+            status="$(aws amplify get-job --app-id "$HOSTING_APP_ID" --branch-name main --job-id "$job_id" --query job.summary.status --output text)"
+            case "$status" in
+              SUCCEED) exit 0 ;;
+              FAILED|CANCELLED) echo "::error::Amplify deployment ended with status $status."; exit 1 ;;
+              CREATED|PENDING|PROVISIONING|RUNNING|CANCELLING) sleep 10 ;;
+              *) echo "::error::Unexpected Amplify deployment status: $status"; exit 1 ;;
+            esac
+          done
+          echo "::error::Timed out waiting for the Amplify deployment."
+          exit 1
+
+      - name: Check the deployed site and route rewrite
+        run: |
+          response="$(mktemp)"
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error "$PRODUCTION_SITE_URL/" -o "$response" &&
+               cmp -s dist/index.html "$response" &&
+               curl --fail --silent --show-error "$PRODUCTION_SITE_URL/projects/pi-hole" -o "$response" &&
+               cmp -s dist/index.html "$response"; then
+              echo "Deployed index and project route match the built artifact."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The deployed site or project route did not match the built artifact."
+          exit 1
