@@ -41,6 +41,12 @@ Before enabling, configure the manual hosting app's `test` branch to rewrite SPA
 
 The job compares the approved commit against the current commit for `amplify/`, `amplify.yml`, `package.json`, `package-lock.json`, `.nvmrc`, `.npmrc`, and `tsconfig.json`. Differences block deployment until the backend is deployed and approved again. This deliberately includes all dependency changes, even frontend-only ones. Keep backend code and its local imports inside `amplify/`; if other files affect backend synthesis, extend the guard to include them. The SHA is an operator attestation, not proof of the live stack's contents or protection against out-of-band changes.
 
+### Production frontend deployment
+
+The production artifact job is disabled unless `ENABLE_PRODUCTION_ARTIFACT_DEPLOY` is `true`. It runs only for pushes or manual workflow runs on `main`, after checks pass. It uses `AWS_PRODUCTION_ROLE_ARN`, `PRODUCTION_BACKEND_COMMIT`, `AWS_REGION`, `AMPLIFY_BACKEND_APP_ID`, and the existing `AMPLIFY_TEST_HOSTING_APP_ID` variable, which identifies the manual hosting app for both branches. The production role must trust the `main` branch and have access to the production backend outputs and only the manual hosting app's `main` deployment resources. Production and test have separate backend approvals and builds; each deployment uploads the same ZIP saved as its GitHub artifact.
+
+Before enabling, review the production backend deployment logs and attest its full commit SHA in `PRODUCTION_BACKEND_COMMIT`, verify the role and manual app's `main` branch, and plan the live domain cutover and rollback. The same backend-input guard and limitations described above apply. The job refuses to run while auto-build is enabled on the existing production branch. Disable it only after explicitly approving the change and waiting for any existing production build to finish; disabling auto-build stops future automatic production updates but does not remove the currently hosted site. A merge of this workflow into `main` while auto-build remains enabled can itself trigger the existing Amplify backend and frontend build. After disabling auto-build and enabling the job, run the workflow manually on `main` to validate the manual app's default URL before changing the live domain. Moving the domain is a separate operation and may cause downtime.
+
 ### Updating the test backend
 
 Backend definitions remain in Git. For example, add a model in `amplify/data/resource.ts`, use it from the frontend, and push the changes to `test`. The frontend deployment will stop until the backend update is approved:
@@ -50,7 +56,7 @@ Backend definitions remain in Git. For example, add a model in `amplify/data/res
 3. Wait for the build to succeed. Verify the backend deployment in its logs and confirm the exact full commit SHA that was built; do not approve a failed or uncertain deployment. Ensure no other backend deployment is running.
 4. Set `TEST_BACKEND_COMMIT` to that SHA, re-enable `ENABLE_TEST_ARTIFACT_DEPLOY`, and push a new test commit to trigger the frontend job. Do not make out-of-band backend changes without repeating this process.
 
-The data configuration currently specifies a 30-day API-key lifetime. Monitor and maintain the key and rebuild the frontend with fresh outputs when it changes. This process does not remove the existing shared-role risk from trusted manual backend deployments. Production continues to use its existing Amplify build and is not deployed by this workflow.
+The data configuration currently specifies a 30-day API-key lifetime. Monitor and maintain the key and rebuild the frontend with fresh outputs when it changes. This process does not remove the existing shared-role risk from trusted manual backend deployments. Production continues to use its existing Amplify build until the separate production migration is approved.
 
 ## Security
 

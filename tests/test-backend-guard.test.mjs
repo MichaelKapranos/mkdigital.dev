@@ -7,7 +7,7 @@ import process from 'node:process';
 import test from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 
-const guard = fileURLToPath(new URL('../.github/scripts/check-test-backend.mjs', import.meta.url));
+const guard = fileURLToPath(new URL('../.github/scripts/check-backend.mjs', import.meta.url));
 
 function fixture(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'backend-guard-'));

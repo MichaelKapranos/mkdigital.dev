@@ -6,7 +6,7 @@ const [approvedCommit, frontendCommit] = process.argv.slice(2);
 const fullCommit = /^[0-9a-f]{40}$/i;
 
 if (!fullCommit.test(approvedCommit ?? '') || !fullCommit.test(frontendCommit ?? '')) {
-  console.error('::error::TEST_BACKEND_COMMIT and the frontend commit must be full Git commit SHAs.');
+  console.error('::error::The approved backend and frontend commits must be full Git commit SHAs.');
   process.exit(1);
 }
 
@@ -20,12 +20,12 @@ function git(...args) {
 }
 
 if (git('merge-base', '--is-ancestor', approvedCommit, frontendCommit) !== 0) {
-  console.error('::error::TEST_BACKEND_COMMIT is not an ancestor of this test commit.');
+  console.error('::error::The approved backend commit is not an ancestor of this frontend commit.');
   process.exit(1);
 }
 
 if (git('diff', '--quiet', approvedCommit, frontendCommit, '--', 'amplify', 'amplify.yml', 'package.json', 'package-lock.json', '.nvmrc', '.npmrc', 'tsconfig.json') !== 0) {
-  console.error('::error::Backend inputs changed since TEST_BACKEND_COMMIT. Deploy and approve the backend first.');
+  console.error('::error::Backend inputs changed since the approved commit. Deploy and approve the backend first.');
   process.exit(1);
 }
 
