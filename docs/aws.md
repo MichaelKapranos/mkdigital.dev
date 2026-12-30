@@ -32,11 +32,22 @@ The workflows check that the backend and hosting apps differ and that auto-build
 
 The original Amplify backend deployment uses a shared administrator-capable CloudFormation execution role. Treat a backend or dependency change as a privileged operation:
 
-1. Disable the relevant frontend deployment job and wait for any in-flight deployment to finish.
-2. Review the backend, dependency and build specification changes. Manually run the original app's build for the intended branch; it builds the latest branch commit.
-3. Wait for success, inspect the backend deployment logs and confirm the exact full commit SHA. Do not approve a failed or uncertain deployment.
-4. Record that SHA in the corresponding backend-commit variable, re-enable the frontend job and manually run CI on that branch.
-5. Verify the frontend deployment. Repeat the process separately for production when promoting the change.
+1. Commit and push the reviewed changes to the intended branch. A manual build uses the latest remote branch commit, not uncommitted local changes.
+2. In GitHub, open **Settings → Secrets and variables → Actions → Variables**. Record the current frontend deployment flag, then set `ENABLE_TEST_ARTIFACT_DEPLOY` to `false` for test, or `ENABLE_PRODUCTION_ARTIFACT_DEPLOY` to `false` for production. Wait for any in-flight deployment to finish.
+3. Review the backend, dependency and build specification changes. The original app's build also has a frontend phase: check whether its frontend still serves live traffic before starting a build.
+4. Open AWS CloudShell in the correct region and start a release on the **original Git-connected backend app**, not the manual hosting app:
+
+   ```sh
+   aws amplify start-job \
+     --app-id YOUR_BACKEND_APP_ID \
+     --branch-name test \
+     --job-type RELEASE
+   ```
+
+   Replace the placeholder privately with the original app ID. Use `main` instead of `test` when deploying production. A `RELEASE` builds the latest branch revision; a retry of an older job is not equivalent. See the [AWS CLI reference](https://docs.aws.amazon.com/cli/latest/reference/amplify/start-job.html).
+5. In the Amplify console, open the original app and branch. Wait for the job to succeed, inspect its backend deployment logs and confirm the exact full commit SHA it built matches the intended remote branch revision. Do not approve a failed or uncertain deployment.
+6. In GitHub Actions variables, set `TEST_BACKEND_COMMIT` or `PRODUCTION_BACKEND_COMMIT` to that full SHA. Restore the corresponding frontend deployment flag to its previous value. If enabled, open **Actions → CI → Run workflow**, select the matching branch and run it.
+7. Verify the frontend deployment. For authorization changes, verify public reads, denied public writes using disposable test data, and authorized console management as described in [Backend](backend.md). Repeat the process separately for production when promoting the change.
 
 The commit check covers `amplify/`, the Amplify build specification, dependency manifests and lockfile, Node configuration and the root TypeScript configuration. Keep backend code and its local imports inside `amplify/`; extend the guard if other files become backend inputs. The check cannot detect out-of-band backend changes.
 

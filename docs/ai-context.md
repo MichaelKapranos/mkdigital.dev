@@ -89,7 +89,9 @@ guard cannot detect out-of-band changes or inputs outside its list.
   Dependabot evidence, changes and test protection before routing or merging
   eligible security PRs into `test`; after a verified deployment they may open,
   but do not merge, a test-to-main PR. With the gate disabled, this promotion
-  workflow does not run; route security PRs through test manually.
+  workflow does not run; route security PRs through test manually. Labels alone
+  do not trigger CI; if a security label arrives after CI completes, rerun the
+  PR's CI workflow after the label is present.
 - Workflow definitions and scripts can differ between branches; scheduled and
   trusted-default-branch behavior must be checked at the relevant revision.
   Consult [Dependencies](dependencies.md) and [CI/CD](ci-cd.md).
