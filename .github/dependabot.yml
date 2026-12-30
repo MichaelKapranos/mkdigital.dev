@@ -18,3 +18,8 @@ updates:
     open-pull-requests-limit: 0
     labels:
       - security-fix
+    groups:
+      npm-security-updates:
+        applies-to: security-updates
+        patterns:
+          - '*'
