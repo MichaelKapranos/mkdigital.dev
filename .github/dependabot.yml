@@ -1,0 +1,13 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: test
+    schedule:
+      interval: cron
+      cronjob: '37 2 * * *'
+      timezone: UTC
+    groups:
+      npm-dependencies:
+        patterns:
+          - '*'

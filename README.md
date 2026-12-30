@@ -18,7 +18,9 @@ For detailed instructions on deploying your application, refer to the [deploymen
 
 ## Continuous integration
 
-GitHub Actions runs dependency installation, lint, tests, and a production build on pushes to `test` and `main`, and on pull requests targeting `main`. Configure `Checks` as a required status check for `main` after the workflow has run.
+GitHub Actions runs dependency installation, lint, tests, and a production build on pushes to `test` and `main`, and on pull requests targeting either branch. Configure `Checks` as a required status check for `main` after the workflow has run.
+
+The nightly workflow runs the same checks and a separate `npm audit --audit-level=info`, which fails for any reported vulnerability severity. It runs at 02:17 UTC and can also be started manually. Dependabot independently checks npm dependencies at 02:37 UTC every day and proposes grouped version updates against `test`; security updates use GitHub's default-branch behavior. Dependabot does not automatically merge or promote updates. Scheduled workflows and Dependabot configuration take effect from the default branch and may run late. Configure GitHub notifications to receive failed workflow alerts.
 
 Use the Node.js version in `.nvmrc` locally and in Amplify. Run the same checks locally with:
 
@@ -56,7 +58,7 @@ Backend definitions remain in Git. For example, add a model in `amplify/data/res
 3. Wait for the build to succeed. Verify the backend deployment in its logs and confirm the exact full commit SHA that was built; do not approve a failed or uncertain deployment. Ensure no other backend deployment is running.
 4. Set `TEST_BACKEND_COMMIT` to that SHA, re-enable `ENABLE_TEST_ARTIFACT_DEPLOY`, and push a new test commit to trigger the frontend job. Do not make out-of-band backend changes without repeating this process.
 
-The data configuration currently specifies a 30-day API-key lifetime. Monitor and maintain the key and rebuild the frontend with fresh outputs when it changes. This process does not remove the existing shared-role risk from trusted manual backend deployments. Production continues to use its existing Amplify build until the separate production migration is approved.
+The data configuration currently specifies a 30-day API-key lifetime. Monitor and maintain the key and rebuild the frontend with fresh outputs when it changes. This process does not remove the existing shared-role risk from trusted manual backend deployments.
 
 ## Security
 
