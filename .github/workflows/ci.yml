@@ -5,18 +5,45 @@ on:
     branches: [test, main]
   pull_request:
     branches: [test, main]
+    types: [opened, synchronize, reopened, edited, labeled]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  pull-request-evidence:
+    name: Record pull request target
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record the tested pull request
+        if: github.event_name == 'pull_request'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: printf '%s\n' "$PR_NUMBER" "$PR_HEAD" "$PR_BASE_REF" "$PR_BASE_SHA" > "$RUNNER_TEMP/ci-pull-request.txt"
+
+      - name: Save pull request evidence
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-pull-request-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ci-pull-request.txt
+          retention-days: 7
+          if-no-files-found: error
+
   checks:
     name: Checks
+    needs: pull-request-evidence
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -36,9 +63,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check dependency vulnerabilities
+        if: vars.ENABLE_DEPENDENCY_AUDIT_GATE == 'true'
+        run: node .github/scripts/check-dependency-audit.mjs
+
   test-deployment-verified:
     name: Test deployment verified
-    if: vars.ENABLE_TEST_DEPLOYMENT_VERIFICATION == 'true' && github.event_name == 'pull_request' && github.base_ref == 'main' && github.head_ref == 'test' && github.event.pull_request.head.repo.full_name == github.repository
+    if: vars.ENABLE_TEST_DEPLOYMENT_VERIFICATION == 'true' && github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     permissions:
       actions: read

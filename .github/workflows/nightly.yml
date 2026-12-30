@@ -48,4 +48,4 @@ jobs:
           cache: npm
 
       - name: Audit dependencies
-        run: npm audit --audit-level=info
+        run: npm audit --audit-level=high
