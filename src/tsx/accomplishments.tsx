@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { generateClient } from "aws-amplify/data";
-import type { Schema } from '../../amplify/data/resource'; // Adjust the path if necessary
+import type { Schema } from '../../amplify/data/resource';
 import Certifications from '../global/tsx/certifications';
 
 const client = generateClient<Schema>();

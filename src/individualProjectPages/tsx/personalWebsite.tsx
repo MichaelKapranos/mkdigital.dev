@@ -1,4 +1,3 @@
-
 const PersonalWebsite: React.FC = () => {
   return (
     <div className="personalWebsite-container">
@@ -6,38 +5,30 @@ const PersonalWebsite: React.FC = () => {
       <div className="personalWebsite-content">
         <h2>Overview</h2>
         <p>
-          This website was built as a personal portfolio to showcase my technical projects, experience, and skills. It is fully custom-built using React with TypeScript, HTML, and CSS, and deployed using AWS services.
+          I built this portfolio to showcase my projects while putting my DevOps skills into practice. It brings together frontend development, AWS infrastructure and an automated delivery pipeline.
         </p>
 
-        <h2>Infrastructure & Hosting</h2>
+        <h2>Frontend & Backend</h2>
         <p>
-          I used <strong>AWS Amplify</strong> to host the website, which provides a scalable and secure platform for static web apps. The domain was purchased through <strong>GoDaddy</strong>, and I manually configured <strong>Route 53</strong> to handle DNS routing.
+          The frontend uses React, TypeScript and Vite, with component-based pages and responsive CSS. An AWS Amplify backend provides the data used on the goals page.
         </p>
-        <p>• Domain purchased via GoDaddy</p>
-        <p>• SSL certificate provisioned using AWS Certificate Manager (ACM)</p>
-        <p>• Manual DNS setup in Route 53 (CNAME records, domain routing)</p>
-        <p>• Hosted on AWS Amplify</p>
 
-        <h2>CI/CD Integration</h2>
+        <h2>CI/CD & Environments</h2>
         <p>
-          I integrated the website with Git to enable continuous deployment. Any changes pushed to the repository are automatically built and deployed via Amplify, providing a seamless CI/CD pipeline.
+          GitHub Actions installs dependencies, runs linting and tests, and builds the site. Changes move through a test branch and pull requests before production. Separate test and production deployments build a frontend artifact and publish it to AWS Amplify.
         </p>
-        <p>• Git-based deployment pipeline</p>
-        <p>• Automatic builds and deploys on push</p>
-        <p>• Efficient version control and rollback support</p>
+        <p>
+          Each deployment uses its environment's backend configuration and checks the published site. Backend changes are reviewed and deployed separately before the corresponding frontend is released.
+        </p>
 
-        <h2>Frontend Development</h2>
+        <h2>Security & Maintenance</h2>
         <p>
-          The site is developed using <strong>React</strong> with <strong>.tsx</strong> files for type safety and modularity. I used standard HTML and CSS for layout and styling, ensuring a responsive and accessible design.
+          The pipeline uses AWS OIDC to assume deployment roles without storing long-lived AWS credentials. Nightly checks audit dependencies, and Dependabot proposes updates for review.
         </p>
-        <p>• React with TypeScript (.tsx)</p>
-        <p>• HTML and CSS for structure and styling</p>
-        <p>• Modular, component-based architecture</p>
-        <p>• Designed for responsiveness and clarity</p>
 
         <h2>Outcome</h2>
         <p>
-          The result is a clean, professional portfolio that reflects my technical capabilities and project experience. It’s designed to be easily extendable as I continue to grow and take on new challenges.
+          The result is a portfolio I can develop and maintain through a staged workflow, with automated checks and a clear separation between testing, production and backend changes.
         </p>
       </div>
     </div>
