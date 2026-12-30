@@ -11,3 +11,10 @@ updates:
       npm-dependencies:
         patterns:
           - '*'
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 0
+    labels:
+      - security-fix
