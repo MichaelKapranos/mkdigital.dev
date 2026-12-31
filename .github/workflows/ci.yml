@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# Keeps one branch's backend and frontend release from overlapping the next one.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   pull-request-evidence:
     name: Record pull request target
@@ -116,10 +121,69 @@ jobs:
           aws sts get-caller-identity --query Arn --output text > /dev/null
           echo "Successfully authenticated to AWS."
 
+  deploy-test-backend:
+    name: Deploy test backend
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/test' && vars.ENABLE_TEST_ARTIFACT_DEPLOY == 'true'
+    needs: [checks, test-aws-identity]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_TEST_BACKEND_ROLE_ARN: ${{ secrets.AWS_TEST_BACKEND_ROLE_ARN }}
+      BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
+      HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
+    steps:
+      - name: Check deployment configuration
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_TEST_BACKEND_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ]; then
+            echo "::error::Configure the AWS_TEST_BACKEND_ROLE_ARN secret, AWS region and app IDs."
+            exit 1
+          fi
+          if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
+            echo "::error::The backend and manual hosting app IDs must be different."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Assume test backend AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_TEST_BACKEND_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Deploy the test backend
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/test | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The test branch has changed since this run started."
+            exit 1
+          fi
+          auto_build="$(aws amplify get-branch --app-id "$BACKEND_APP_ID" --branch-name test --query branch.enableAutoBuild --output text)"
+          if [ "$auto_build" != "False" ]; then
+            echo "::error::Disable auto-build on the existing test branch before enabling pipeline deployments."
+            exit 1
+          fi
+          npx --no-install ampx pipeline-deploy --branch test --app-id "$BACKEND_APP_ID"
+
   deploy-test:
     name: Deploy test artifact
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/test' && vars.ENABLE_TEST_ARTIFACT_DEPLOY == 'true'
-    needs: [checks, test-aws-identity]
+    needs: [checks, test-aws-identity, deploy-test-backend]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
@@ -133,12 +197,11 @@ jobs:
       AWS_TEST_ROLE_ARN: ${{ secrets.AWS_TEST_ROLE_ARN }}
       BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
       HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
-      TEST_BACKEND_COMMIT: ${{ vars.TEST_BACKEND_COMMIT }}
     steps:
       - name: Check deployment configuration
         run: |
-          if [ -z "$AWS_REGION" ] || [ -z "$AWS_TEST_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ] || [ -z "$TEST_BACKEND_COMMIT" ]; then
-            echo "::error::Configure the test role, AWS region, app IDs and TEST_BACKEND_COMMIT."
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_TEST_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ]; then
+            echo "::error::Configure the test role, AWS region and app IDs."
             exit 1
           fi
           if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
@@ -148,11 +211,6 @@ jobs:
 
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-
-      - name: Check the approved backend revision
-        run: node .github/scripts/check-backend.mjs "$TEST_BACKEND_COMMIT" "$GITHUB_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -255,10 +313,69 @@ jobs:
           echo "::error::The deployed site or project route did not match the built artifact."
           exit 1
 
+  deploy-production-backend:
+    name: Deploy production backend
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_ARTIFACT_DEPLOY == 'true'
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_PRODUCTION_BACKEND_ROLE_ARN: ${{ secrets.AWS_PRODUCTION_BACKEND_ROLE_ARN }}
+      BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
+      HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
+    steps:
+      - name: Check deployment configuration
+        run: |
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_PRODUCTION_BACKEND_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ]; then
+            echo "::error::Configure the AWS_PRODUCTION_BACKEND_ROLE_ARN secret, AWS region and app IDs."
+            exit 1
+          fi
+          if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
+            echo "::error::The backend and manual hosting app IDs must be different."
+            exit 1
+          fi
+
+      - name: Check out source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Assume production backend AWS role
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ env.AWS_PRODUCTION_BACKEND_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: true
+
+      - name: Deploy the production backend
+        run: |
+          head_sha="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$head_sha" != "$GITHUB_SHA" ]; then
+            echo "::error::The main branch has changed since this run started."
+            exit 1
+          fi
+          auto_build="$(aws amplify get-branch --app-id "$BACKEND_APP_ID" --branch-name main --query branch.enableAutoBuild --output text)"
+          if [ "$auto_build" != "False" ]; then
+            echo "::error::Disable auto-build on the existing production branch before enabling pipeline deployments."
+            exit 1
+          fi
+          npx --no-install ampx pipeline-deploy --branch main --app-id "$BACKEND_APP_ID"
+
   deploy-production:
     name: Deploy production artifact
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_ARTIFACT_DEPLOY == 'true'
-    needs: checks
+    needs: [checks, deploy-production-backend]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
@@ -272,12 +389,11 @@ jobs:
       AWS_PRODUCTION_ROLE_ARN: ${{ secrets.AWS_PRODUCTION_ROLE_ARN }}
       BACKEND_APP_ID: ${{ vars.AMPLIFY_BACKEND_APP_ID }}
       HOSTING_APP_ID: ${{ vars.AMPLIFY_TEST_HOSTING_APP_ID }}
-      PRODUCTION_BACKEND_COMMIT: ${{ vars.PRODUCTION_BACKEND_COMMIT }}
     steps:
       - name: Check deployment configuration
         run: |
-          if [ -z "$AWS_REGION" ] || [ -z "$AWS_PRODUCTION_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ] || [ -z "$PRODUCTION_BACKEND_COMMIT" ]; then
-            echo "::error::Configure the production role, AWS region, app IDs and PRODUCTION_BACKEND_COMMIT."
+          if [ -z "$AWS_REGION" ] || [ -z "$AWS_PRODUCTION_ROLE_ARN" ] || [ -z "$BACKEND_APP_ID" ] || [ -z "$HOSTING_APP_ID" ]; then
+            echo "::error::Configure the production role, AWS region and app IDs."
             exit 1
           fi
           if [ "$BACKEND_APP_ID" = "$HOSTING_APP_ID" ]; then
@@ -287,11 +403,6 @@ jobs:
 
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          fetch-depth: 0
-
-      - name: Check the approved backend revision
-        run: node .github/scripts/check-backend.mjs "$PRODUCTION_BACKEND_COMMIT" "$GITHUB_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6

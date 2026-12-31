@@ -4,13 +4,13 @@
 
 1. Open a pull request against `test`.
 2. GitHub Actions installs dependencies, runs lint and tests, and builds the site.
-3. After a successful merge to `test`, the enabled deployment job builds and deploys the test frontend.
+3. After a successful merge to `test`, the enabled jobs deploy the test backend, then build and deploy the test frontend.
 4. Review the test site and open a pull request from `test` to `main`.
-5. After the merge to `main`, the enabled production job builds and deploys the production frontend.
+5. After the merge to `main`, the enabled jobs do the same for production.
 
 The test and production jobs generate their own backend configuration and builds. Each saves a ZIP as a GitHub Actions artifact and uploads that same ZIP to Amplify. Both wait for the deployment and check the deployed index and a project route. These checks are not a full browser test.
 
-Deployments run on pushes or manual CI runs for their respective branches, not on pull requests. A backend input change can stop either deployment until its backend has been reviewed and approved; see [AWS setup](aws.md).
+Deployments run on pushes or manual CI runs for their respective branches, not on pull requests. There is no separate backend approval: merging is the approval, so review backend and dependency changes in the pull request. See [AWS setup](aws.md).
 
 ## Checks and safeguards
 
@@ -18,7 +18,7 @@ Deployments run on pushes or manual CI runs for their respective branches, not o
 
 `Verify test AWS identity` checks that the test role can be assumed on test pushes and manual runs. The test deployment depends on it. `Test deployment verified` is an optional check for production pull requests: when enabled, it checks that the exact `test` head was deployed successfully. It cannot detect later out-of-band deployments.
 
-The deployment jobs are controlled separately by repository variables. They check the target branch, hosting app and approved backend revision before deployment. See the workflow for the configuration names; store credentials as GitHub secrets, not in this repository.
+Each environment's deployment jobs are controlled by one repository variable. They check the branch head, app targets and that Amplify auto-build is disabled before deployment. See the workflow for the configuration names; store credentials as GitHub secrets, not in this repository.
 
 ## Audit checks
 

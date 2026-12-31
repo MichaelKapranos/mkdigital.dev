@@ -33,35 +33,31 @@ required checks in GitHub rather than assuming they are configured.
 1. A pull request to either branch runs `.github/workflows/ci.yml`: checkout,
    `npm ci`, lint, tests and build. An audit comparison is optional. Pull
    requests do not deploy.
-2. Pushes or manual CI runs on `test` can deploy a test artifact if
-   `ENABLE_TEST_ARTIFACT_DEPLOY` is `true`. The test AWS identity job runs on
-   those events independently of that deployment flag.
+2. Pushes or manual CI runs on `test` deploy the test backend and then the
+   frontend if `ENABLE_TEST_ARTIFACT_DEPLOY` is `true`. The test AWS identity
+   job runs on those events independently of that deployment flag.
 3. A pull request from `test` to `main` can optionally verify that the exact
    head SHA has a successful test artifact deployment. After merge, a push or
    manual CI run on `main` can deploy production if
    `ENABLE_PRODUCTION_ARTIFACT_DEPLOY` is `true`.
-4. Each environment separately generates outputs from its deployed backend,
+4. Each environment runs `ampx pipeline-deploy`, generates outputs from that
+   backend,
    tests and builds the frontend, saves a ZIP as a workflow artifact, uploads
    that same ZIP to manual Amplify hosting, waits for completion and checks
    the index and a project route. This is not a full browser test.
 
-The original Amplify app deploys backends via `amplify.yml`; a distinct,
+The original Amplify app owns the backend stacks; a distinct,
 repository-unconnected Amplify WEB app hosts the frontend on `test` and `main`
-branches. The workflow checks app separation, branch auto-build settings and
-branch head SHA. GitHub Actions assumes branch-specific AWS roles via OIDC.
+branches. Neither runs a build as part of a release, and `amplify.yml` only
+generates outputs. The workflow checks app separation, branch auto-build settings
+and branch head SHA. GitHub Actions assumes branch-specific AWS roles via OIDC,
+with separate backend and frontend roles. Push runs are queued per branch.
 The deployment jobs build separately; they do not promote one identical build
 from test to production because backend configuration differs.
 
-Backend deployments are privileged manual operations: the original app uses a
-shared administrator-capable CloudFormation execution role. Follow
-[AWS setup](aws.md) before deploying or approving backend changes. The operator
-attests the deployed revision separately with `TEST_BACKEND_COMMIT` or
-`PRODUCTION_BACKEND_COMMIT`. `.github/scripts/check-backend.mjs` requires the
-approved commit to be an ancestor of the frontend commit and checks for changes
-in `amplify/`, `amplify.yml`, `package.json`, `package-lock.json`, `.nvmrc`,
-`.npmrc` and `tsconfig.json`. Dependency-only changes can therefore block
-frontend deployment. Approval is an attestation, not proof of live state; the
-guard cannot detect out-of-band changes or inputs outside its list.
+Merging deploys the backend: there is no separate approval step. Backend roles
+can reach an administrator-capable CloudFormation execution role, so review
+`amplify/` and dependency changes as privileged. Follow [AWS setup](aws.md).
 
 ## Maintenance and automation
 
@@ -109,8 +105,7 @@ When asked to review the setup from Git to AWS:
    that a disabled audit or deployment job ran.
 3. Check AWS role trust and least privilege, app/branch targets, auto-build,
    SPA rewrite, backend deployment logs and actual deployed revision when
-   authorized. Confirm both environment attestations separately; do not
-   bypass the guard or treat repository configuration as live proof.
+   authorized. Do not treat repository configuration as live proof.
 4. Check live public reads and denied public writes using disposable test
    records, and authorized console management after a controlled backend
    deployment. Do not test writes against production without authorization.
@@ -121,7 +116,7 @@ When asked to review the setup from Git to AWS:
    dependency and deployment.
 
 Local validation uses the Node version in `.nvmrc`, `npm ci`, `npm run lint`,
-`npm test` and `npm run build`. Tests include backend authorization, deployment
-guard and dependency-promotion behavior; these do not replace AWS integration
+`npm test` and `npm run build`. Tests include backend authorization and
+dependency-promotion behavior; these do not replace AWS integration
 tests. See [Frontend](frontend.md), [Backend](backend.md) and
 [Operations](operations.md).

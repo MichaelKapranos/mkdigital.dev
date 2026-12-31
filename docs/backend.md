@@ -9,10 +9,10 @@ The source schema permits public API reads but not public API writes. After depl
 ## Changing the backend
 
 1. Make and review the change on `test`.
-2. Follow the controlled deployment and approval steps in [AWS setup](aws.md).
-3. Generate fresh outputs for the target environment and check the site. In test, verify public reads work, public writes are denied, and your console identity can manage records. Use disposable test data and remove it if a test write unexpectedly succeeds.
-4. Promote the reviewed change to `main` and repeat the backend approval process for production.
+2. Merge to `test`. The pipeline deploys the backend and then the frontend; see [AWS setup](aws.md).
+3. Check the site. In test, verify public reads work, public writes are denied, and your console identity can manage records. Use disposable test data and remove it if a test write unexpectedly succeeds.
+4. Promote the reviewed change to `main`; the pipeline deploys it to production.
 
-The pipeline checks the approved backend commit against backend inputs, including dependency manifests and lockfiles. Even a frontend-only dependency change can therefore require backend review and approval. The approved SHA is an operator attestation, not proof of the live stack's contents.
+Changes should stay compatible with the previously deployed frontend, because the backend updates first. Removing a model can delete its data.
 
-The data configuration sets a 30-day API-key lifetime. Monitor expiry and regenerate the frontend configuration when the key changes.
+The data configuration sets a 30-day API-key lifetime. Monitor expiry; if nothing is deployed for that long the key can lapse. Rerun the branch's CI workflow to deploy again, then confirm the goals page loads.
