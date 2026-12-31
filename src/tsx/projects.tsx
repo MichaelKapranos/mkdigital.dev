@@ -29,7 +29,7 @@ const projects = [
     id: 'personalWebsite',
     image: websiteImage,
     title: 'Personal Portfolio Website',
-    summary: 'This site! Built with React (.tsx), hosted on AWS Amplify, secured with ACM, and integrated with Git for CI/CD. Fully custom DNS routing via Route 53.'
+    summary: 'A React and TypeScript portfolio deployed to AWS Amplify using GitHub Actions, with separate test and production environments and automated checks.'
   },
   {
     id: 'walking-table',

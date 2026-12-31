@@ -4,6 +4,7 @@ import piHoleImage from '../../assets/PiHole.png';
 const PiHole: React.FC = () => {
 
 useEffect(() => {
+  const timers: ReturnType<typeof setInterval>[] = [];
   const animateValue = (id: string, start: number, end: number, duration: number) => {
     const range = end - start;
     let current = start;
@@ -14,16 +15,18 @@ useEffect(() => {
 
     const timer = setInterval(() => {
       current += increment;
-      if (obj) obj.textContent = current.toString();
+      obj.textContent = current.toString();
       if (current === end) clearInterval(timer);
     }, stepTime);
+    timers.push(timer);
   };
 
-  const totalDuration = 20000; // All animations finish in 1.5 seconds
+  const totalDuration = 20000;
 
   animateValue("queries", 0, 5529, totalDuration);
   animateValue("blocked", 0, 1050, totalDuration);
   animateValue("clients", 0, 8, totalDuration);
+  return () => timers.forEach(clearInterval);
 }, []);
 
   return (

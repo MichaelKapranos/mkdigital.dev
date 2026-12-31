@@ -61,7 +61,7 @@ const AboutMe: React.FC = () => {
             <strong>Pi-hole Setup</strong>: Configured a Raspberry Pi to manage network traffic and block unwanted content.
           </Link></li>
           <li className="project-link"><Link to="/projects/personalWebsite">
-            <strong>Personal Portfolio Website</strong>: Built with React and TypeScript, hosted on AWS Amplify, and deployed through Git.
+            <strong>Personal Portfolio Website</strong>: Built with React and TypeScript and deployed to AWS Amplify using GitHub Actions.
           </Link></li>
           <li className="project-link"><Link to="/projects/walking-table">
             <strong>Walking Table (In Progress)</strong>: A robotics project inspired by the Strandbeest, using C# to control motorized legs with plans to integrate AI and computer vision.
